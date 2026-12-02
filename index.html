@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Connecting Zoom…</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f5f7fb; color: #1b2333; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+  .card { background: #fff; border: 1px solid #e4e8f0; border-radius: 12px; padding: 28px; max-width: 520px; width: calc(100% - 40px); }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { color: #6b7489; line-height: 1.5; }
+  code { display: block; word-break: break-all; background: #f1f4fa; padding: 12px; border-radius: 8px; font-size: 14px; color: #1b2333; }
+  button { margin-top: 12px; background: #2d6cf6; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .err { color: #c8343c; }
+</style>
+</head>
+<body>
+<div class="card" id="box">
+  <h1>Connecting Zoom…</h1>
+  <p>Sending you back to the SMS app on your computer.</p>
+</div>
+<noscript><div class="card"><p>Please enable JavaScript, or copy the <b>code</b> value from the address bar into the SMS app.</p></div></noscript>
+<script>
+// This page only passes Zoom's one-time authorization code back to the SMS app running on
+// this same computer (http://localhost). Nothing is stored or sent anywhere else.
+(function () {
+  var q = new URLSearchParams(location.search);
+  var code = q.get('code');
+  var state = q.get('state') || '';
+  var box = document.getElementById('box');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  if (!code) {
+    box.innerHTML = '<h1 class="err">No code received</h1><p>Zoom did not send an authorization code. Go back to the SMS app and click "Connect Zoom" again.</p>';
+    return;
+  }
+  // state looks like "<random>.<port>" — the port the local app is running on.
+  var port = parseInt(state.split('.').pop(), 10);
+  if (!(port > 0 && port < 65536)) port = 4000;
+  var target = 'http://localhost:' + port + '/oauth/callback?code=' + encodeURIComponent(code) + '&state=' + encodeURIComponent(state);
+  box.innerHTML = '<h1>Almost done</h1><p>If the SMS app does not open by itself in a few seconds, copy this code and paste it into the app\'s <b>Connect Zoom</b> box:</p>' +
+    '<code id="c">' + esc(code) + '</code><button id="copy">Copy code</button>' +
+    '<p style="margin-top:16px"><a href="' + esc(target) + '">Open the SMS app</a></p>';
+  document.getElementById('copy').onclick = function () {
+    navigator.clipboard && navigator.clipboard.writeText(code);
+    this.textContent = 'Copied';
+  };
+  // Remove the code from this page's address bar / history, then hand off to the local app.
+  history.replaceState(null, '', location.pathname);
+  setTimeout(function () { location.href = target; }, 400);
+})();
+</script>
+</body>
+</html>
