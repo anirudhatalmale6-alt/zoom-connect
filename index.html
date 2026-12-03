@@ -22,8 +22,8 @@
 </div>
 <noscript><div class="card"><p>Please enable JavaScript, or copy the <b>code</b> value from the address bar into the SMS app.</p></div></noscript>
 <script>
-// This page only passes Zoom's one-time authorization code back to the SMS app running on
-// this same computer (http://localhost). Nothing is stored or sent anywhere else.
+// This page only passes Zoom's one-time authorization code back to the SMS app that started the
+// login (on this computer, or the team's own site). Nothing is stored or sent anywhere else.
 (function () {
   var q = new URLSearchParams(location.search);
   var code = q.get('code');
@@ -34,10 +34,22 @@
     box.innerHTML = '<h1 class="err">No code received</h1><p>Zoom did not send an authorization code. Go back to the SMS app and click "Connect Zoom" again.</p>';
     return;
   }
-  // state looks like "<random>.<port>" — the port the local app is running on.
-  var port = parseInt(state.split('.').pop(), 10);
-  if (!(port > 0 && port < 65536)) port = 4000;
-  var target = 'http://localhost:' + port + '/oauth/callback?code=' + encodeURIComponent(code) + '&state=' + encodeURIComponent(state);
+  // state is either "<random>.<port>" (app on this computer) or "<random>~<base64url(site address)>" (hosted app).
+  var base = null;
+  if (state.indexOf('~') > 0) {
+    try {
+      var b64 = state.split('~').pop().replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var origin = atob(b64);
+      if (/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(origin)) base = origin;
+    } catch (e) { base = null; }
+  }
+  if (!base) {
+    var port = parseInt(state.split('.').pop(), 10);
+    if (!(port > 0 && port < 65536)) port = 4000;
+    base = 'http://localhost:' + port;
+  }
+  var target = base + '/oauth/callback?code=' + encodeURIComponent(code) + '&state=' + encodeURIComponent(state);
   box.innerHTML = '<h1>Almost done</h1><p>If the SMS app does not open by itself in a few seconds, copy this code and paste it into the app\'s <b>Connect Zoom</b> box:</p>' +
     '<code id="c">' + esc(code) + '</code><button id="copy">Copy code</button>' +
     '<p style="margin-top:16px"><a href="' + esc(target) + '">Open the SMS app</a></p>';
